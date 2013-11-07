@@ -12,9 +12,15 @@ If a handoff has been attempted but has definitively failed (e.g. ECONNREFUSED, 
 
 Perhaps some kind of vnode scheme could allow a failed destination to be taken over, á la Bigtable. This would require replication of its logical clock and slots, but that could perhaps be amortized over many CRDTs.
 
+I'm confused by the remark in 7.3, on restricting transmitted state, where the authors mention that nodes must send their full slot maps to peers:
+
+> Only when communicating with a node j of the same tier must the full slots<sub>i</sub>
+> map be sent, as j may be caching tokens from some greater tier client, with i as destination.
+
+The definition of `fillslots` makes it clear that slots are only filled at the destination node, *i* in this example. It is not clear to me what use slots<sub>i</sub> would be for *j*.
+
 ### Causal delivery
 
 By itself, this scheme does not ensure causal delivery ordering, as required for Optimized OR-Sets.
 
 When a client interacts with a single server, this should not be an issue, but if a client merges the state from server A, then interacts with server B, there could be problems.
-
