@@ -11,3 +11,10 @@ However, this mechanism requires that the original destination server eventually
 If a handoff has been attempted but has definitively failed (e.g. ECONNREFUSED, or an error before a `100 Continue` HTTP response), I *believe* the client could simply abandon the token and restart the handoff to another server. However, an in-doubt handoff must be executed as specified, and wait for the original destination to come back up.
 
 Perhaps some kind of vnode scheme could allow a failed destination to be taken over, á la Bigtable. This would require replication of its logical clock and slots, but that could perhaps be amortized over many CRDTs.
+
+### Causal delivery
+
+By itself, this scheme does not ensure causal delivery ordering, as required for Optimized OR-Sets.
+
+When a client interacts with a single server, this should not be an issue, but if a client merges the state from server A, then interacts with server B, there could be problems.
+
