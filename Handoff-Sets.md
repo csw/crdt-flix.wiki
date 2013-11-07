@@ -1,0 +1,13 @@
+Or, an adaptation of [Handoff Counters](http://arxiv.org/abs/1307.3207) to Optimized OR-Sets.
+
+## Analysis
+
+### Write availability
+
+The Handoff Counters scheme gives excellent write availability in the sense that if a server is partitioned after a client has prepared a *token* for it, the client can hand off the token, with associated value / operations, to a different server.
+
+However, this mechanism requires that the original destination server eventually become reachable and complete the handoff, before the handed-off value actually becomes visible. This is obviously not ideal for interactive use, or for servers such as EC2 instances which might die permanently.
+
+If a handoff has been attempted but has definitively failed (e.g. ECONNREFUSED, or an error before a `100 Continue` HTTP response), I *believe* the client could simply abandon the token and restart the handoff to another server. However, an in-doubt handoff must be executed as specified, and wait for the original destination to come back up.
+
+Perhaps some kind of vnode scheme could allow a failed destination to be taken over, á la Bigtable. This would require replication of its logical clock and slots, but that could perhaps be amortized over many CRDTs.
