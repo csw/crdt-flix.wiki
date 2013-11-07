@@ -10,7 +10,7 @@ However, this mechanism requires that the original destination server eventually
 
 If a handoff has been attempted but has definitively failed (e.g. ECONNREFUSED, or an error before a `100 Continue` HTTP response), I *believe* the client could simply abandon the token and restart the handoff to another server. However, an in-doubt handoff must be executed as specified, and wait for the original destination to come back up.
 
-Perhaps some kind of vnode scheme could allow a failed destination to be taken over, á la Bigtable. This would require replication of its logical clock and slots, but that could perhaps be amortized over many CRDTs.
+Perhaps some kind of vnode scheme could allow a failed destination to be taken over, á la Bigtable. This would require replication of its logical clock and slots, but that could perhaps be amortized over many CRDTs. Note that [Riak Core](https://github.com/basho/riak_core/wiki) provides vnodes and all sorts of tools ready-made for this.
 
 I'm confused by the remark in 7.3, on restricting transmitted state, where the authors mention that nodes must send their full slot maps to peers:
 
