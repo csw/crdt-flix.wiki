@@ -91,6 +91,21 @@ Note that epoch data can, and probably should, be stored separately from the liv
 
 Old epochs could be compressed and moved to near-line storage. They could also be deleted entirely, if invalidating stale CRDTs past the epoch lifetime is acceptable. If the latter approach is taken, clients should track the validity of their CRDTs, and become read-only with an appropriate error message rather than accept writes which would have to be discarded.
 
+## Triggering GC
+
+Garbage collection reduces the bandwidth and storage required for a CRDT, at the cost of extra I/O, running consensus, and updating clients.
+
+Presumably, the main criteria would be tombstone count and total size. Others might include:
+- time since last write (should we avoid GC on a busy CRDT?)
+- activity level
+- incremental bandwidth cost of updating clients
+
+We should also consider how to efficiently track these parameters with very large numbers of CRDTs.
+
+## Amortizing GC
+
+Performing GC on many CRDTs at once might be a good way to amortize its cost. We should probably consider this separately for the consensus process and for writing epoch data.
+
 # Assorted details
 
 ## Op-based OR-Set access
