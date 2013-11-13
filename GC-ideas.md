@@ -1,16 +1,10 @@
-## GC role
+# Design concepts
 
-A GC coordinator could be designated administratively (for an initial implementation) or Chubby-style using ZooKeeper or similar.
+## OR-Set GC
 
-## Consensus set
+In a garbage-collected OR-Set, GC runs define *epochs*. Each epoch signifies a set of tombstones considered 'well-known' and removed. (The greatest lower bound of the tombstone sets considered, to be precise.) Logically, the effective tombstone set of an OR-set in epoch *n* consists of the union of its actual tombstone set and the tombstones in each previous epoch.
 
-If the servers are organized in a ring, the coordinator can send its tombstone set around the ring. Each recipient can take the intersection of that and its own tombstone set, and propagate that.
-
-The set received by the coordinator will contain the tombstones present at all servers.
-
-## OR-Set tombstone archiving
-
-In a garbage-collected OR-set, GC runs define *epochs*. Each epoch signifies a set of tombstones considered 'well-known' and removed. Logically, the effective tombstone set T<sub>eff</sub> of an OR-set in epoch *n* consists of the union of its actual tombstone set T and the tombstones in each epoch E<sub>i</sub>, where i is in [1, n-1].
+To merge CRDTs from two different epochs, an *update* function must first be used to bring the older one into the newer epoch. See below for details.
 
 If merges of client changes all take place at servers, and servers all have access to epoch data, this effectively just becomes a compression mechanism. Given a client CRDT from any prior epoch, a server can bring it up to date without involving the client by applying successive epoch updates. The resulting updated CRDT can then be merged with the server CRDT, stored, and returned to the client.
 
@@ -20,19 +14,59 @@ Concurrent removes on the client may be duplicate those in the tombstone sets of
 
 Or, this could be made pessimistic, as in the core/nebula scheme.
 
-### Epochs, servers, and consistency
+### Updates
 
-Regardless, this should also mean that as long as epochs are unique, servers with mismatched epochs should be acceptable.
+To *update* an OR-Set S = (E, T, P) from epoch P to a newer epoch Q, let T<sub>u</sub> be the union of tombstones in the intervening epochs. Then:
 
-Because out-of-date clients might duplicate a tombstone in a prior epoch, servers must check epochs before accepting client writes. This may require a prior DB read.
+> S&prime; = (E \ T<sub>u</sub>, T \ T<sub>u</sub>, Q).
 
-A server could see an epoch mismatch in the following scenarios:
+### GC protocol
+
+Epoch states (should be explicitly tracked; in ZK?):
+- pending
+- determined
+- established
+
+At any time, one node will be the GC coordinator. When it determines that GC should be run for a CRDT, it uses a consensus mechanism to create a new, *pending* epoch with a higher number than any existing epoch. It then determines the intersection of all visible tombstone sets (perhaps with a ring/gossip approach, or simply a read with [Riak's R=all](http://docs.basho.com/riak/latest/dev/advanced/cap-controls/)). This should require all CRDTs it considers to be in the current epoch already; any outdated ones must be updated before proceeding.
+
+Once the epoch's tombstone set has been determined, the coordinator must store this in a globally-durable way, TBD. The epoch is now *determined*.
+
+The coordinator should then update the most current value to the new epoch and store it in a sufficiently durable way that it will be seen by some future reads; the epoch is now *established*. (Something like Riak `pw=quorum,dw=quorum`.)
+
+If a coordinator fails when an epoch is *pending*, the epoch can be permanently treated as having an empty tombstone set; updating to it will be a no-op.
+
+If a coordinator fails when an epoch is *determined*, it is possible that no CRDT has actually been updated to this epoch. In effect, all replicas will have an out-of-date CRDT, but this is a special case as no newer epoch number will be in circulation. Therefore, a newly-chosen coordinator should begin by establishing all *determined* epochs across its CRDTs.
+
+### Epoch mismatches
+
+A replica could see an epoch mismatch in the following scenarios:
 - sent by client (client is out-of-date)
-- sent by client (DB is out-of-date)
+- sent by client (DB is out-of-date; probably partitioned)
+- read by client (client is out of date)
+- read by client (server is out of date; no action needed)
 - read sibling in client read (different epochs in DB)
 - read sibling in client write (client is out-of-date)
 
+In all cases, if a replica can retrieve the appropriate epoch data, it will be able to bring all versions up to date and merge them. (A server should return the new merged value to the client afterward.)
 
+If a client sends a value from a newer epoch than the value the server reads from the DB, this may be due to inconsistency at the DB level. Retrying the read with a larger R value might solve the problem.
+
+### Client-side updates
+
+If a client issues a read (in order to merge the current server-side state) and sees a newer epoch, it will need to either fetch the necessary epoch data and perform the update itself, or synchronously write its current value to a server in order to obtain an updated version.
+
+### Inaccessible epoch data
+
+If a replica cannot obtain data for the newest epoch encountered, this means that either epoch data has been permanently lost, or there is a partition between the replica and the location of sufficiently current epoch data. Permanently lost epoch data would lead to either undead elements and useless tombstones, or permanently divergent histories. An implementation would need to ensure epoch data is durably stored. (e.g. write a WAL into S3.)
+
+We should at least consider how to *detect* permanent loss of epoch data.
+
+Under partition, a replica will simply need to defer merges when it cannot perform the necessary updates. Writes against a CRDT in an older epoch are safe and will converge when an update is possible. A partition preventing updates is effectively a partition between replicas in different epochs.
+
+In a client write, storing an outdated CRDT sent by the client as an explicit DB-level sibling, without modification, will be safe; the sibling will persist until some server is able to merge it. 
+
+
+# Assorted details
 
 ## Op-based OR-Set access
 
@@ -41,6 +75,16 @@ Servers should be able to provide an op-based interface to GC'd OR-Sets:
 - `remove(e, uid, epoch)`
 
 Bloom filter for client-side tombstone removal? Resync if # removed doesn't match expected value, to catch false positives? A synced client might not have all tombstones, so this wouldn't quite be safe. Maybe Bloom filter + SHA1(removed)?
+
+## GC role
+
+A GC coordinator could be designated administratively (for an initial implementation) or Chubby-style using ZooKeeper or similar.
+
+## Consensus set
+
+If the servers are organized in a ring, the coordinator can send its tombstone set around the ring. Each recipient can take the intersection of that and its own tombstone set, and propagate that.
+
+The set received by the coordinator will contain the tombstones present at all servers.
 
 ## Active client tracking
 
