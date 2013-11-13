@@ -8,11 +8,7 @@ To merge CRDTs from two different epochs, an *update* function must first be use
 
 If merges of client changes all take place at servers, and servers all have access to epoch data, this effectively just becomes a compression mechanism. Given a client CRDT from any prior epoch, a server can bring it up to date without involving the client by applying successive epoch updates. The resulting updated CRDT can then be merged with the server CRDT, stored, and returned to the client.
 
-Concurrent adds on the client side are safe; their uids are guaranteed not to be in the tombstone set.
-
-Concurrent removes on the client may be duplicate those in the tombstone sets of intervening epochs. If the sync operation (er... perhaps we need a better name for it) needs to be made asynchronous, the client should fetch and apply the epoch tombstone sets directly.
-
-Or, this could be made pessimistic, as in the core/nebula scheme.
+Replicas must have access to all necessary tombstone data in order to perform an epoch update. If a server cannot access tombstone data, write operations against it involving those epochs will fail, as discussed below. Tombstone data must therefore be stored in a suitably durable way.
 
 ### Updates
 
@@ -37,6 +33,18 @@ If a coordinator fails when an epoch is *pending*, the epoch can be permanently 
 
 If a coordinator fails when an epoch is *determined*, it is possible that no CRDT has actually been updated to this epoch. In effect, all replicas will have an out-of-date CRDT, but this is a special case as no newer epoch number will be in circulation. Therefore, a newly-chosen coordinator should begin by establishing all *determined* epochs across its CRDTs.
 
+### Consensus
+
+One of the major CRDT papers (citation in original proposal) notes that GC, in general, requires consensus. As far as I can see, this only applies to determining the epochs and their contents. The epochs themselves must be created strictly sequentially, and without diverging. (Coordinators must not create duplicate epochs, or out-of-sequence epochs, or create a new epoch while a previous one is not yet *determined*.)
+
+However, the replicas need not participate in consensus other than for coordinator election, if needed. A new epoch need not be established by cluster-wide compare-and-swap; if it is present at even one replica, it will eventually propagate.
+
+### Liveness
+
+Garbage collection does not need to block any replica operations at any time. Neither GC itself nor read/write operations will fail due to the other.
+
+Server-side writes *may* fail iff the server cannot look up epoch data, as discussed below.
+
 ### Epoch mismatches
 
 A replica could see an epoch mismatch in the following scenarios:
@@ -55,6 +63,14 @@ If a client sends a value from a newer epoch than the value the server reads fro
 
 If a client issues a read (in order to merge the current server-side state) and sees a newer epoch, it will need to either fetch the necessary epoch data and perform the update itself, or synchronously write its current value to a server in order to obtain an updated version.
 
+### Client operations concurrent with sync
+
+Adds on the client concurrent with a sync+update are safe; their uids are guaranteed not to be in the tombstone set.
+
+Removes on the client concurrent with a sync+update may duplicate those in the tombstone sets of intervening epochs. If the sync operation (er... perhaps we need a better name for it) needs to be made asynchronous, the client should fetch the epoch data and perform the update directly.
+
+Or, this could be made pessimistic, as in the core/nebula scheme.
+
 ### Inaccessible epoch data
 
 If a replica cannot obtain data for the newest epoch encountered, this means that either epoch data has been permanently lost, or there is a partition between the replica and the location of sufficiently current epoch data. Permanently lost epoch data would lead to either undead elements and useless tombstones, or permanently divergent histories. An implementation would need to ensure epoch data is durably stored. (e.g. write a WAL into S3.)
@@ -66,6 +82,12 @@ Under partition, a replica will need to defer merges when it cannot perform the 
 In principle, in a client write, storing an outdated CRDT sent by the client as an explicit DB-level sibling, without modification, would be safe; the sibling would persist until some server is able to merge it. 
 
 However, this could be problematic with Riak; with its [vector clocks][riak-vc], a write either merges all visible siblings or creates a new explicit sibling. In other words, any write is interpreted as fully resolving a conflict, and we can't maintain a forked causal history. Therefore, a server which can't perform a necessary epoch update must fail on writes, or else risk a replica explosion. (And Riak gives us *more* latitude here than any other database I'm aware of!)
+
+Alternatively, we could store values from different epochs separately, either under different DB keys or lumped into a single value. This would improve write availability for clients, but also add another layer of housekeeping.
+
+### Epoch pruning
+
+Note that epoch data need not be stored alongside 
 
 # Assorted details
 
