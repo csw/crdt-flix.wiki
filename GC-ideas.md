@@ -85,9 +85,11 @@ However, this could be problematic with Riak; with its [vector clocks][riak-vc],
 
 Alternatively, we could store values from different epochs separately, either under different DB keys or lumped into a single value. This would improve write availability for clients, but also add another layer of housekeeping.
 
-### Epoch pruning
+### Epoch lifecycle
 
-Note that epoch data need not be stored alongside 
+Note that epoch data can, and probably should, be stored separately from the live CRDT itself. The frequency of GC and client synchronization will determine the period when an epoch is in active use. If these are both relatively frequent, older epochs will soon fall out of use entirely.
+
+Old epochs could be compressed and moved to near-line storage. They could also be deleted entirely, if invalidating stale CRDTs past the epoch lifetime is acceptable. If the latter approach is taken, clients should track the validity of their CRDTs, and become read-only with an appropriate error message rather than accept writes which would have to be discarded.
 
 # Assorted details
 
