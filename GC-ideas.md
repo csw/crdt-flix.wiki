@@ -61,10 +61,11 @@ If a replica cannot obtain data for the newest epoch encountered, this means tha
 
 We should at least consider how to *detect* permanent loss of epoch data.
 
-Under partition, a replica will simply need to defer merges when it cannot perform the necessary updates. Writes against a CRDT in an older epoch are safe and will converge when an update is possible. A partition preventing updates is effectively a partition between replicas in different epochs.
+Under partition, a replica will need to defer merges when it cannot perform the necessary updates. Writes against a CRDT in an older epoch are safe and will converge when an update is possible. A partition preventing updates is effectively a partition between replicas in different epochs. However, this means servers will become read-only.
 
-In a client write, storing an outdated CRDT sent by the client as an explicit DB-level sibling, without modification, will be safe; the sibling will persist until some server is able to merge it. 
+In principle, in a client write, storing an outdated CRDT sent by the client as an explicit DB-level sibling, without modification, would be safe; the sibling would persist until some server is able to merge it. 
 
+However, this could be problematic with Riak; with its [vector clocks][riak-vc], a write either merges all visible siblings or creates a new explicit sibling. In other words, any write is interpreted as fully resolving a conflict, and we can't maintain a forked causal history. Therefore, a server which can't perform a necessary epoch update must fail on writes, or else risk a replica explosion. (And Riak gives us *more* latitude here than any other database I'm aware of!)
 
 # Assorted details
 
@@ -91,3 +92,5 @@ The set received by the coordinator will contain the tombstones present at all s
 Servers could maintain a Bloom filter of clients which have been active in a given epoch.
 
 This might be useful for version vector compaction, at least.
+
+[riak-vc]: http://docs.basho.com/riak/latest/theory/concepts/Vector-Clocks/
