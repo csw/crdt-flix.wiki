@@ -44,30 +44,59 @@ Client recovery from **Sent** state (when no response received):
 
 ### Thoughts
 
+Using a WAL guarantees that a client can determine the result of a write operation if it can contact the server. 
+
 Consider:
 - Establishing an *upper* bound on LSN and/or logical clock
  - If server is up: get its current state
  - If server is down: ???
-- Servers with lease periods + replicated WAL, Chubby/BigTable style
- - On lease expiration/takeover, WAL replicas should write a tombstone
+
+### Replicated WAL
+
+If the WAL is replicated, a positive result (either success or aborted) from a cold read is valid, but a negative result (not found) is inconclusive. 
+
+Really want libDistributedARIES (but not libPaxos)!
+
+### Replicated WAL with leases
+
+Servers with lease periods + replicated WAL, Chubby/BigTable style. On lease expiration/takeover, WAL replicas should write a tombstone. If a cold WAL read finds a tombstone, 
+
+Takeover issues:
  - Would need to think hard about the guarantees here
  - If a server had time issues (GC/thrashing/forkbombed/etc) and its lease expired, could we guarantee its replicated WAL writes would fail? What if it wrote its local WAL record and one replica before then, 2/3 total?
  - Partitioned server with 1/3 replicas: can't establish majority
  - 5 replicas: 1 local, 4 remote, quorum 3; 1 local + 2 remote = quorum
- - WAL takeover logic: highest LSN wins, *not* majority!
+ - WAL takeover logic: highest LSN wins, *not* majority
+  - But need to consider partition/quorum/commit issues to ensure writes are not lost due to takeover during partition
+  - Server must *write* to a quorum of replicas
+  - Takeover must *involve* a quorum of replicas
+  - Highest LSN visible among that quorum is treated as the end of the log, tombstone appended
  - Server writes local WAL record, loses lease
   - WAL replicas block its writes
   - on takeover, WAL replicas write tombstones
+
+### Riak WAL
+
 - write WAL to Riak: `<server>/<LSN>`, W=N for [read-your-own-writes][riak-ec]
+ - DW=N? DW=quorum? PW=quorum?
  - with [If-None-Match][riak-http-store] to help avoid dups?
- - would really want stronger consistency guarantees
- - Cold WAL read (server partitioned):
-  - UID found: usable
-  - UID not found: can't conclude anything
+ - would want to clarify the visibility/consistency guarantees here
+ - have to consider handoff/failover issues
+ - DW=N
 
-Using a WAL guarantees that a client can determine the result of a write operation if it can contact the server. If the WAL is replicated, a positive result (either success or aborted) from a cold read is valid, but a negative result (not found) is inconclusive. 
+### Performance
 
-Really want libDistributedARIES (but not libPaxos)!
+Group commit is an obvious direction here. Naturally WALs and LSNs would be per-server, not per-CRDT.
+
+Sending write results to something like memcached under `/<client>/<uid>` in the normal case would obviously be better than actually reading the WAL. Also see below.
+
+### Retention
+
+As in other WAL scenarios, keeping log records permanently would not be ideal. At periodic checkpoints, all logged operations could be flushed into ordered per-client result queues.
+
+Ensuring that clients check and ack their result queues regularly while they are performing writes should ensure that any given client can only accumulate a relatively small queue of results. Ill-behaved clients accumulating results past an age or size threshold could have their queues trimmed.
+
+The normal path would be to pass results directly to clients in HTTP responses. Clients could ack these in a subsequent HTTP request (in the same connection); servers could track acked responses, record them at checkpoints, and skip sending them to result queues.
 
 ### Infrastructure
 
