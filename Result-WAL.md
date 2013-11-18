@@ -41,7 +41,7 @@ If a client is eventually able to contact the server a write was submitted to, i
 
 #### Determining write states
 
-Asynchronous / read-only WAL replication could help for resolving the state of an in-doubt write when a server is dead or unreachable. Only safe if the server is known to be offline, i.e. powered down, EC2 instance terminated, etc.
+Asynchronous / read-only WAL replication could help for resolving the state of an in-doubt write when a server is dead or unreachable. 
 
 Information:
  - Last LSN written to WAL replica
@@ -50,19 +50,27 @@ Information:
 
 All log entries would be read, starting from the lower bound. This would require a high degree of assurance that all extant CRDT versions had been read, including stray ones on secondary nodes due to hinted handoff etc.
 
-If the write request is found in the log and the CRDT includes that version already: the write succeeded and the client can merge the CRDT.
+If the write request is found in the log and the CRDT includes that version already: 
+ - The write succeeded
+ - The client can merge the CRDT as-is
+ - safe regardless of server state
 
-If the write request is found in the log, but the CRDT does *not* include that version: the log entries for the CRDT after the last observed version can be replayed, the write performed on the server's behalf, and the client can merge the CRDT.
+If the write request is found in the log, but the CRDT does *not* include that version:
+ - Can replay the log entries for the CRDT after the last observed version to compute the desired version.
+ - Can merge that into the DB on the server's behalf
+ - Can send the client the merged CRDT
+ - Safe regardless of server state; merges are idempotent
 
 If the write request is *not* found in the log, and the last observed CRDT version corresponds to a visible log entry:
  - All visible versions from the server are accounted for
  - The write in question has not made it off the server
  - If the server can be prevented from coming back up and/or writing to the DB, the write can be safely re-executed
+ - **Only** safe if the server is known to be offline, i.e. powered down, EC2 instance terminated, etc.
  - A new incarnation of the server could perhaps be brought up based on the replicated log, with LSN suitably advanced?
 
 If the write request is *not* found in the log, and the last observed CRDT version is also not found in the log:
  - The write remains in doubt
- - Synchronous replication would prevent this
+ - Synchronous replication can prevent this
  - possibly Riak WAL with W=1 or DW=1?
 
 ### Replicated WAL with leases
