@@ -37,15 +37,6 @@ Client recovery from **Sent** state (when no response received):
 - Server's logical clock and WAL could have advanced arbitrarily far past their pre-write positions before write was actually committed.
 - WAL between pre-write position and current position will contain the commit record (i.e. the dot) iff write was performed.
 
-### Thoughts
-
-Using a WAL guarantees that a client can determine the result of a write operation if it can contact the server. 
-
-Consider:
-- Establishing an *upper* bound on LSN and/or logical clock
- - If server is up: get its current state
- - If server is down: ???
-
 ### Replicated WAL
 
 If the WAL is replicated, a positive result (either success or aborted) from a cold read is valid, but a negative result (not found) is inconclusive. 
@@ -93,6 +84,14 @@ Events (no group commit):
 
 Total latency: 1 client-server round-trip + WAL write + DB write.
 
+### Retention
+
+As in other WAL scenarios, keeping log records permanently would not be ideal. At periodic checkpoints, all logged operations could be flushed into ordered per-client result queues.
+
+Ensuring that clients check and ack their result queues regularly while they are performing writes should ensure that any given client can only accumulate a relatively small queue of results. Ill-behaved clients accumulating results past an age or size threshold could have their queues trimmed.
+
+The normal path would be to pass results directly to clients in HTTP responses. Clients could ack these in a subsequent HTTP request (in the same connection); servers could track acked responses, record them at checkpoints, and skip sending them to result queues.
+
 #### Group commit performance
 
 Group commit is an obvious direction to explore here. 
@@ -106,15 +105,7 @@ Events (using group commit):
 
 Total latency: 1 client-server round-trip + group commit period + WAL write + DB write.
 
-Would WAL writes need to be issued sequentially? As soon as a group commit period ends, the write request for the current log record LSN=*L* would be issued. Incoming writes for different CRDTs could be accumulated for *L*+1 as normal. In principle, non-overlapping log records could be committed out of order if holes in the log were killed on takeover (olive-day style), I think. But we probably shouldn't have multiple independent writes to a single CRDT in flight at once.
-
-### Retention
-
-As in other WAL scenarios, keeping log records permanently would not be ideal. At periodic checkpoints, all logged operations could be flushed into ordered per-client result queues.
-
-Ensuring that clients check and ack their result queues regularly while they are performing writes should ensure that any given client can only accumulate a relatively small queue of results. Ill-behaved clients accumulating results past an age or size threshold could have their queues trimmed.
-
-The normal path would be to pass results directly to clients in HTTP responses. Clients could ack these in a subsequent HTTP request (in the same connection); servers could track acked responses, record them at checkpoints, and skip sending them to result queues.
+Would WAL writes need to be issued sequentially? As soon as a group commit period ends, the write request for the current log record LSN=*L* would be issued. Incoming writes for different CRDTs could be accumulated for *L*+1 as normal. In principle, non-overlapping log records could be committed out of order if holes in the log were killed on takeover (as with the 'olive-day decree' in Paxos), I think. But we probably shouldn't have multiple independent writes to a single CRDT in flight at once.
 
 ### Initial handshake + LSN reporting
 
@@ -126,6 +117,14 @@ Given an error before the complete request body has been sent, the client could 
 
 This would add an additional client state:
 - **Located**: server ID, clock+LSN obtained, body not sent
+
+### Other
+
+Consider:
+- Establishing an *upper* bound on LSN and/or logical clock
+ - If server is up: get its current state
+ - If server is down: ???
+
 
 ### Infrastructure
 
