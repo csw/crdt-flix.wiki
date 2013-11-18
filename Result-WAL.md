@@ -96,6 +96,11 @@ Takeover issues:
  - have to consider handoff/failover issues
  - DW=N
 
+Single designated writer, read support for recovery:
+ - write with PW=1,DW=1, `If-None-Match`
+ - read with PR=N
+ - alternatively: write PW=2, read PR=N-1
+
 ### Paxos WAL
 
 Each vnode/actor WAL could be maintained via Paxos/Raft consensus among groups of replicas, with a leader holding a lease as in Chubby.
