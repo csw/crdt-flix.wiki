@@ -129,6 +129,10 @@ Consider:
 - [BookKeeper][], ZK-based distributed WAL; see [docs][BookKeeper-docs] and also [*Building Applications with ZooKeeper* reference][BookKeeper-safari].
 - Apache [Helix][], ZK-based cluster management, used in [Skuld][]. Considerable overlap with Riak Core; not sure whether it does leases etc.
 
+WAL implementation from scratch (probably not ideal...):
+ - [posix_fadvise(2)][http://pubs.opengroup.org/onlinepubs/009695399/functions/posix_fadvise.html] with `POSIX_FADV_DONTNEED`; also [file:advise/4][http://www.erlang.org/doc/man/file.html#advise-4]
+ - `fdatasync(2)`, see also [file:datasync/1][http://www.erlang.org/doc/man/file.html#datasync-1]
+
 [100-continue]: http://www.w3.org/Protocols/rfc2616/rfc2616-sec8.html#sec8.2.3
 [riak-ec]: http://docs.basho.com/riak/latest/theory/concepts/Eventual-Consistency/
 [riak-http-store]: http://docs.basho.com/riak/latest/dev/references/http/store-object/
