@@ -58,7 +58,6 @@ Consider:
  - Server writes local WAL record, loses lease
   - WAL replicas block its writes
   - on takeover, WAL replicas write tombstones
-  - 
 - write WAL to Riak: `<server>/<LSN>`, W=N for [read-your-own-writes][riak-ec]
  - with [If-None-Match][riak-http-store] to help avoid dups?
  - would really want stronger consistency guarantees
