@@ -143,6 +143,12 @@ All retry logic could be encapsulated on the server side; clients could simply s
 
 This would simplify the client implementation and allow clients to be ignorant of server/vnode identity.
 
+This would also permit LSN lower bounds to be kept relatively current via gossip, without involving clients at all.
+
+#### Causal delivery
+
+Optimized OR-Sets also require that updates be performed in causal order. This type of request queueing/dispatch mechanism could also ensure this; if the server selected to handle a write sees a CRDT version which is not a successor of the client's reference point, the dispatcher could try a different server and/or wait for the appropriate version to become visible.
+
 ### Group commit performance
 
 Group commit is an obvious direction to explore here. 
