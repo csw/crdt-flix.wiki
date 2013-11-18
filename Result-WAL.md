@@ -100,7 +100,7 @@ All retry logic could be encapsulated on the server side; clients could simply s
 
 This would simplify the client implementation and allow clients to be ignorant of server/vnode identity.
 
-#### Group commit performance
+### Group commit performance
 
 Group commit is an obvious direction to explore here. 
 
