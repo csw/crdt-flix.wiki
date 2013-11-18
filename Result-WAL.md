@@ -15,7 +15,7 @@ Operations:
 - Server allocates dot for element
 - Server commits `(e, uid, dot)` tuple to WAL
 - Server writes updated CRDT to storage (DB)
-- Server sends `(e, uid, dot)` confirmation to client (and/or to tracking queue/record)
+- Server sends `(e, uid, dot)` confirmation to client (and/or to tracking queue/record), concurrent with CRDT write
 - Client acks write
 - (Recovery) Client polls server for outcome of `add(e, uid)`, based on LSN
 - (Error) Server records 'aborted *uid*' entry in WAL on network error/timeout/etc.?
