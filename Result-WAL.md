@@ -99,12 +99,12 @@ Naturally WALs and LSNs would be per-server, not per-CRDT.
 Sending write results to something like memcached under `/<client>/<uid>` in the normal case would obviously be better than actually reading the WAL. Also see below.
 
 Events (no group commit):
-1. Client: `POST /<key>` (C -> S)
-1. Server: `100 Continue` + (LSN, clock) (S -> C)
-1. Client: `add(e, uid)` (C -> S)
-1. Server: append `(ADD, e, uid, dot)` to WAL (WAL write)
-1. Server: write updated CRDT to DB (DB write)
-1. Server: send `(ok, uid -> dot, LSN)` reply (S -> C)
+ 1. Client: `POST /<key>` (C -> S)
+ 1. Server: `100 Continue` + (LSN, clock) (S -> C)
+ 1. Client: `add(e, uid)` (C -> S)
+ 1. Server: append `(ADD, e, uid, dot)` to WAL (WAL write)
+ 1. Server: write updated CRDT to DB (DB write)
+ 1. Server: send `(ok, uid -> dot, LSN)` reply (S -> C)
 
 Total latency: 2 client-server round-trips + WAL write + DB write.
 
@@ -115,10 +115,10 @@ As an optimization, if a client knows which server it's communicating with (eith
 Note: this 'optimization' is probably a better tradeoff in general, especially if these values are periodically updated/broadcast, and the above should probably be changed to treat it as the normal case.
 
 Events (no group commit, skip initial LSN update):
-1. Client: `POST /<key>: add(e, uid)` (C -> S)
-1. Server: append `(ADD, e, uid, dot)` to WAL (WAL write)
-1. Server: write updated CRDT to DB (DB write)
-1. Server: send `(ok, uid -> dot, LSN)` reply (S -> C)
+ 1. Client: `POST /<key>: add(e, uid)` (C -> S)
+ 1. Server: append `(ADD, e, uid, dot)` to WAL (WAL write)
+ 1. Server: write updated CRDT to DB (DB write)
+ 1. Server: send `(ok, uid -> dot, LSN)` reply (S -> C)
 
 Total latency: 1 client-server round-trip + WAL write + DB write.
 
@@ -127,11 +127,11 @@ Total latency: 1 client-server round-trip + WAL write + DB write.
 Group commit is an obvious direction to explore here. 
 
 Events (using group commit):
-1. Client: `POST /<key>: add(e, uid)` (C -> S)
-1. Server: wait for other writes (group commit period)
-1. Server: append `(ADD, e, uid, dot)` entries for group to WAL (WAL write)
-1. Server: write updated CRDT to DB (DB write)
-1. Server: send `(ok, uid -> dot, LSN)` reply (S -> C)
+ 1. Client: `POST /<key>: add(e, uid)` (C -> S)
+ 1. Server: wait for other writes (group commit period)
+ 1. Server: append `(ADD, e, uid, dot)` entries for group to WAL (WAL write)
+ 1. Server: write updated CRDT to DB (DB write)
+ 1. Server: send `(ok, uid -> dot, LSN)` reply (S -> C)
 
 Total latency: 1 client-server round-trip + group commit period + WAL write + DB write.
 
