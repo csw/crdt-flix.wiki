@@ -98,10 +98,13 @@ The normal path would be to pass results directly to clients in HTTP responses. 
 
 ### Infrastructure
 
-- [BookKeeper][], ZK-based distributed WAL; see also [*Building Applications with ZooKeeper* reference][BookKeeper-safari]
+- [BookKeeper][], ZK-based distributed WAL; see also [*Building Applications with ZooKeeper* reference][BookKeeper-safari].
+- Apache [Helix][], ZK-based cluster management, used in [Skuld][]. Considerable overlap with Riak Core; not sure whether it does leases etc.
 
 [100-continue]: http://www.w3.org/Protocols/rfc2616/rfc2616-sec8.html#sec8.2.3
 [riak-ec]: http://docs.basho.com/riak/latest/theory/concepts/Eventual-Consistency/
 [riak-http-store]: http://docs.basho.com/riak/latest/dev/references/http/store-object/
 [BookKeeper]: http://zookeeper.apache.org/bookkeeper/
 [BookKeeper-safari]: http://proquest.safaribooksonline.com.proxy.lib.umich.edu/book/databases/hadoop/9780596521974/building-applications-with-zookeeper/id3454343?reader=html
+[Helix]: http://helix.incubator.apache.org/
+[Skuld]: https://github.com/Factual/skuld
