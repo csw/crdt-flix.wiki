@@ -63,7 +63,7 @@ Takeover issues:
 
 ### Riak WAL
 
-- write WAL to Riak: `<server>/<LSN>`, W=N for [read-your-own-writes][riak-ec]
+- write WAL records to Riak: `/<server>/<LSN>`, W=N for [read-your-own-writes][riak-ec]
  - DW=N? DW=quorum? PW=quorum?
  - with [If-None-Match][riak-http-store] to help avoid dups?
  - would want to clarify the visibility/consistency guarantees here
