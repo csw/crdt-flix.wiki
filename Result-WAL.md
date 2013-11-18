@@ -68,6 +68,10 @@ Takeover issues:
  - have to consider handoff/failover issues
  - DW=N
 
+### Paxos WAL
+
+Each vnode/actor WAL could be maintained via Paxos/Raft consensus among groups of replicas, with a leader holding a lease as in Chubby.
+
 ### Performance
 
 Naturally WALs and LSNs would be per-server, not per-CRDT.
@@ -89,6 +93,12 @@ As in other WAL scenarios, keeping log records permanently would not be ideal. A
 Ensuring that clients check and ack their result queues regularly while they are performing writes should ensure that any given client can only accumulate a relatively small queue of results. Ill-behaved clients accumulating results past an age or size threshold could have their queues trimmed.
 
 The normal path would be to pass results directly to clients in HTTP responses. Clients could ack these in a subsequent HTTP request (in the same connection); servers could track acked responses, record them at checkpoints, and skip sending them to result queues.
+
+### Server-side state management
+
+All retry logic could be encapsulated on the server side; clients could simply submit a request with a PUT to a unique request URI, wait for a result, and poll that URI for a result if needed. Request state could be maintained more explicitly on the server, and an in-doubt result could be automatically checked on and retried. Such clients should DELETE request objects after obtaining a result.
+
+This would simplify the client implementation and allow clients to be ignorant of server/vnode identity.
 
 #### Group commit performance
 
