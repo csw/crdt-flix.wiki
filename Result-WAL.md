@@ -72,6 +72,8 @@ Takeover issues:
 
 Each vnode/actor WAL could be maintained via Paxos/Raft consensus among groups of replicas, with a leader holding a lease as in Chubby.
 
+There is an intrinsic tension between the desire for high availability of CRDT servers and the use of majority consensus for logs. Presumably log replica groups should be small, perhaps 3 servers, and co-located, so that a partitioned cluster would be likely to contain replica groups with a connected quorum.
+
 ### Performance
 
 Naturally WALs and LSNs would be per-server, not per-CRDT.
