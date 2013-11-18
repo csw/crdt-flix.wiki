@@ -4,9 +4,7 @@ For use with Optimized OR-Sets, servers as actors, clients in passive mode. The 
 
 Fundamental problem: an in-doubt `add` operation is not idempotent and cannot be retried against a different server. A client with an in-doubt `add` cannot sync its CRDT state until that operation is resolved. (At best it could sync everything *but* the in-doubt elements, but that adds all sorts of hairiness.) With an Optimized OR-Set, even if it can contact the same server, a client can't determine the result of an `add` from the CRDT state; an existing element might be the result of a concurrent `add`, and a nonexistent element might be the result of an intervening `remove`.
 
-Concept: clients locally generate a unique ID for an `add`, the server handling the `add` maps this to a version-vector dot, the (*unique ID*, *dot*) association is recorded in a write-ahead log before the write actually executes. Once the association is in the WAL, *dot* and all subsequent versions will reflect the `add` operation, and the client can merge *dot* in.
-
-Each server maintains a WAL, ARIES-style, for durably guaranteed writes.
+Concept: clients locally generate a unique ID for an `add`, the server handling the `add` maps this to a version-vector dot, the (*unique ID*, *dot*) association is recorded in a write-ahead log before the write actually executes. Once the association is in the WAL, all subsequent versions of the CRDT from that server are guaranteed to reflect the `add` operation, starting with *dot*. Explicitly, durably recording the mapping from *unique ID* to *dot* allows a client to determine the result of any write once it is able to reach a sufficiently recent copy of the log.
 
 ### Sketch
 
@@ -29,15 +27,15 @@ Client states:
 
 Client recovery from **Sent** state (when no response received):
 - Have server ID, lower bounds on LSN and pre-write logical clock.
+- Contact server, ask for the result of an operation from client *C* with uid *uid*, with an LSN after the given lower bound.
 - Possible server states:
  - no record of write (never made it to WAL)
  - write still in progress, not yet in WAL (server partitioned?)
  - recorded in WAL (therefore reflected in server's current version)
  - server is administratively marked permanently dead at cluster level (e.g. it burned up)
-- Note that server could be partitioned.
+- The server could be partitioned, and the client temporarily unable to reach it.
 - Server's logical clock and WAL could have advanced arbitrarily far past their pre-write positions before write was actually committed.
 - WAL between pre-write position and current position will contain the commit record (i.e. the dot) iff write was performed.
-- If server is down/partitioned, can't determine state.
 
 ### Initial handshake + LSN reporting
 
