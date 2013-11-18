@@ -10,13 +10,13 @@ Each server maintains a WAL, ARIES-style, for durably guaranteed writes.
 
 ### Sketch
 
+Clients keep track of the last logical clock value (in the CRDT version vector already) and the last reported LSN they've seen from a given server.
+
 Operations:
-- Client generates UID for write tracking, begins write request with UID included
-- Server indicates WAL LSN lower bound, pre-write logical clock to client
-- Client sends payload
+- Client generates UID for write tracking, sends write request with UID included
 - Server allocates dot for element
 - Server commits `(e, uid, dot)` tuple to WAL
-- Server writes updated CRDT to storage
+- Server writes updated CRDT to storage (DB)
 - Server sends `(e, uid, dot)` confirmation to client (and/or to tracking queue/record)
 - Client acks write
 - (Recovery) Client polls server for outcome of `add(e, uid)`, based on LSN
@@ -24,8 +24,7 @@ Operations:
 
 Client states:
 - **Pending**: add performed locally, not sent
-- **Located**: server ID, clock+LSN obtained, body not sent
-- **Sent**: body sent, no dot
+- **Sent**: request sent, no dot
 - **Succeeded**: dot obtained
 
 Client recovery from **Sent** state (when no response received):
@@ -33,12 +32,23 @@ Client recovery from **Sent** state (when no response received):
 - Possible server states:
  - no record of write (never made it to WAL)
  - write still in progress, not yet in WAL (server partitioned?)
- - recorded in WAL (== in server's current version)
+ - recorded in WAL (therefore reflected in server's current version)
  - server is administratively marked permanently dead at cluster level (e.g. it burned up)
 - Note that server could be partitioned.
 - Server's logical clock and WAL could have advanced arbitrarily far past their pre-write positions before write was actually committed.
 - WAL between pre-write position and current position will contain the commit record (i.e. the dot) iff write was performed.
 - If server is down/partitioned, can't determine state.
+
+### Initial handshake + LSN reporting
+
+At the cost of an extra round-trip, the client could reduce its exposure to network problems and obtain a better bound on the LSN lower bound.
+
+The client would send its request with `Expect: 100-continue`, and then await a `100 Continue` response from the server, which would include headers indicating its current LSN and logical clock value. The client would record these and then send the actual request body.
+
+Given an error before the complete request body has been sent, the client could safely retry against any other server.
+
+This would add an additional client state:
+- **Located**: server ID, clock+LSN obtained, body not sent
 
 ### Thoughts
 
