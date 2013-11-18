@@ -1,1 +1,13 @@
 Welcome to the crdt-flix wiki!
+
+### Algorithm ideas
+
+- [[GC ideas]]
+- [[Result WAL]]
+- [[Handoff Sets]] (seems non-viable, need to update this)
+
+### Implementation
+- [[CRDT server]]
+
+### Results
+- [[Data]]
