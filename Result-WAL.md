@@ -37,17 +37,6 @@ Client recovery from **Sent** state (when no response received):
 - Server's logical clock and WAL could have advanced arbitrarily far past their pre-write positions before write was actually committed.
 - WAL between pre-write position and current position will contain the commit record (i.e. the dot) iff write was performed.
 
-### Initial handshake + LSN reporting
-
-At the cost of an extra round-trip, the client could reduce its exposure to network problems and obtain a better bound on the LSN lower bound.
-
-The client would send its request with `Expect: 100-continue`, and then await a `100 Continue` response from the server, which would include headers indicating its current LSN and logical clock value. The client would record these and then send the actual request body.
-
-Given an error before the complete request body has been sent, the client could safely retry against any other server.
-
-This would add an additional client state:
-- **Located**: server ID, clock+LSN obtained, body not sent
-
 ### Thoughts
 
 Using a WAL guarantees that a client can determine the result of a write operation if it can contact the server. 
@@ -97,22 +86,6 @@ Naturally WALs and LSNs would be per-server, not per-CRDT.
 Sending write results to something like memcached under `/<client>/<uid>` in the normal case would obviously be better than actually reading the WAL. Also see below.
 
 Events (no group commit):
- 1. Client: `POST /<key>` (C -> S)
- 1. Server: `100 Continue` + (LSN, clock) (S -> C)
- 1. Client: `add(e, uid)` (C -> S)
- 1. Server: append `(ADD, e, uid, dot)` to WAL (WAL write)
- 1. Server: write updated CRDT to DB (DB write)
- 1. Server: send `(ok, uid -> dot, LSN)` reply (S -> C)
-
-Total latency: 2 client-server round-trips + WAL write + DB write.
-
-We could maybe count time for the client to record the LSN, clock, and dot, but I'm not sure it's that relevant.
-
-As an optimization, if a client knows which server it's communicating with (either from the hostname or an existing HTTP connection), it can use a cached LSN position and logical clock value. This saves a round-trip at the cost of giving a worse lower bound on the log search. It also increases the window of uncertainty; any error after the full request has been sent leaves the write in doubt. 
-
-Note: this 'optimization' is probably a better tradeoff in general, especially if these values are periodically updated/broadcast, and the above should probably be changed to treat it as the normal case.
-
-Events (no group commit, skip initial LSN update):
  1. Client: `POST /<key>: add(e, uid)` (C -> S)
  1. Server: append `(ADD, e, uid, dot)` to WAL (WAL write)
  1. Server: write updated CRDT to DB (DB write)
@@ -142,6 +115,17 @@ As in other WAL scenarios, keeping log records permanently would not be ideal. A
 Ensuring that clients check and ack their result queues regularly while they are performing writes should ensure that any given client can only accumulate a relatively small queue of results. Ill-behaved clients accumulating results past an age or size threshold could have their queues trimmed.
 
 The normal path would be to pass results directly to clients in HTTP responses. Clients could ack these in a subsequent HTTP request (in the same connection); servers could track acked responses, record them at checkpoints, and skip sending them to result queues.
+
+### Initial handshake + LSN reporting
+
+At the cost of an extra round-trip, the client could reduce its exposure to network problems and obtain a better bound on the LSN lower bound.
+
+The client would send its request with `Expect: 100-continue`, and then await a `100 Continue` response from the server, which would include headers indicating its current LSN and logical clock value. The client would record these and then send the actual request body.
+
+Given an error before the complete request body has been sent, the client could safely retry against any other server.
+
+This would add an additional client state:
+- **Located**: server ID, clock+LSN obtained, body not sent
 
 ### Infrastructure
 
