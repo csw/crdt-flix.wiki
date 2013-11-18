@@ -37,15 +37,13 @@ Client recovery from **Sent** state (when no response received):
 - Server's logical clock and WAL could have advanced arbitrarily far past their pre-write positions before write was actually committed.
 - WAL between pre-write position and current position will contain the commit record (i.e. the dot) iff write was performed.
 
-### Replicated WAL
-
-If the WAL is replicated, a positive result (either success or aborted) from a cold read is valid, but a negative result (not found) is inconclusive. 
-
-Really want libDistributedARIES (but not libPaxos)!
-
 ### Replicated WAL with leases
 
-Servers with lease periods + replicated WAL, Chubby/BigTable style. On lease expiration/takeover, WAL replicas should write a tombstone. If a cold WAL read finds a tombstone, that's a definite negative result.
+If the WAL is replicated, clients can determine the state of a write when the server is partitioned by contacting a replica. A positive result (either success or aborted) from such a 'cold read' is valid, but a negative result (not found) is inconclusive.
+
+We can reduce the period of exposure to this by giving replicas (i.e. vnodes) leases, Chubby/BigTable style. On lease expiration/takeover, WAL replicas should write a tombstone. When a client contacts the new post-takeover incarnation of a server, it can get a definitive result. Given sufficiently stable connectivity, the lease period gives an upper bound on the period of uncertainty.
+
+And if a cold WAL read finds a tombstone, that could be a definite negative result regardless. (We'd need to think about clients with out-of-date WAL positions, multiple takeovers, etc.; possibly include an epoch number as in Raft?)
 
 Takeover issues:
  - Would need to think hard about the guarantees here
