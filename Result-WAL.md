@@ -37,6 +37,34 @@ Client recovery from **Sent** state (when no response received):
 - Server's logical clock and WAL could have advanced arbitrarily far past their pre-write positions before write was actually committed.
 - WAL between pre-write position and current position will contain the commit record (i.e. the dot) iff write was performed.
 
+If a client is eventually able to contact the server a write was submitted to, it will be able to determine the state of the write and make progress. A server which is indefinitely or permanently unreachable will block clients with in-doubt writes.
+
+#### Determining write states
+
+Asynchronous / read-only WAL replication could help for resolving the state of an in-doubt write when a server is dead or unreachable. Only safe if the server is known to be offline, i.e. powered down, EC2 instance terminated, etc.
+
+Information:
+ - Last LSN written to WAL replica
+ - CRDT, UID, and LSN lower bound from client write request
+ - Last observed CRDT version from the server in the DB (highest logical clock value)
+
+All log entries would be read, starting from the lower bound. This would require a high degree of assurance that all extant CRDT versions had been read, including stray ones on secondary nodes due to hinted handoff etc.
+
+If the write request is found in the log and the CRDT includes that version already: the write succeeded and the client can merge the CRDT.
+
+If the write request is found in the log, but the CRDT does *not* include that version: the log entries for the CRDT after the last observed version can be replayed, the write performed on the server's behalf, and the client can merge the CRDT.
+
+If the write request is *not* found in the log, and the last observed CRDT version corresponds to a visible log entry:
+ - All visible versions from the server are accounted for
+ - The write in question has not made it off the server
+ - If the server can be prevented from coming back up and/or writing to the DB, the write can be safely re-executed
+ - A new incarnation of the server could perhaps be brought up based on the replicated log, with LSN suitably advanced?
+
+If the write request is *not* found in the log, and the last observed CRDT version is also not found in the log:
+ - The write remains in doubt
+ - Synchronous replication would prevent this
+ - possibly Riak WAL with W=1 or DW=1?
+
 ### Replicated WAL with leases
 
 If the WAL is replicated, clients can determine the state of a write when the server is partitioned by contacting a replica. A positive result (either success or aborted) from such a 'cold read' is valid, but a negative result (not found) is inconclusive.
