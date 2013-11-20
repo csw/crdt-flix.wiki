@@ -8,6 +8,7 @@ Welcome to the crdt-flix wiki!
 
 ### Implementation
 - [[CRDT server]]
+- [[Result WAL prototype]]
 
 ### Results
 - [[Data]]
