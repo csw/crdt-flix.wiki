@@ -54,7 +54,7 @@ Each node runs a set of per-CRDT `gen_server` instances, each serving as an Opti
 
 A `gen_server` managing a single CRDT.
 
-When a worker is instantiated for an existing CRDT, it must get the last known logical clock value from the logical clock service and read the CRDT from the database. If the DB is behind, it must perform recovery.
+When a worker is instantiated for an existing CRDT, it must get the last known logical clock value from the logical clock service and read the CRDT from the database. For the time being, it will assume read-your-writes consistency and crash if the DB version is older than the last version written. (Selective recovery would also work.)
 
 On a client update, a worker:
  1. validates the request
