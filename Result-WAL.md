@@ -195,6 +195,7 @@ WAL implementation from scratch (probably not ideal...):
 
 [Designing a Commutative Replicated Data Type][designing-crdt]: 6.1, p. 15:
 > Every site logs all its operations (whether locally initiated or remote) on persistent storage. When a site that was disconnected for some time reconnects with the rest of the system, it simply exchanges with other sites the missing information. If a site fails and recovers the situation is the same. If a site crashes, losing its memory, then when it restarts it behaves like a new site, and copies over the state of some other site; operations that it initiated before the crash and never sent to another site are lost.
+
  - We can do better than this!
 
 An Optimized Conflict-Free Replicated Set:
