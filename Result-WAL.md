@@ -182,7 +182,6 @@ Consider:
  - If server is up: get its current state
  - If server is down: ???
 
-
 ### Infrastructure
 
 - [BookKeeper][], ZK-based distributed WAL; see [docs][BookKeeper-docs] and also [*Building Applications with ZooKeeper* reference][BookKeeper-safari].
@@ -191,6 +190,25 @@ Consider:
 WAL implementation from scratch (probably not ideal...):
  - [posix_fadvise(2)][http://pubs.opengroup.org/onlinepubs/009695399/functions/posix_fadvise.html] with `POSIX_FADV_DONTNEED`; also [file:advise/4][http://www.erlang.org/doc/man/file.html#advise-4]
  - `fdatasync(2)`, see also [file:datasync/1][http://www.erlang.org/doc/man/file.html#datasync-1]
+
+## Literature
+
+[Designing a Commutative Replicated Data Type][designing-crdt]: 6.1, p. 15:
+> Every site logs all its operations (whether locally initiated or remote) on persistent storage. When a site that was disconnected for some time reconnects with the rest of the system, it simply exchanges with other sites the missing information. If a site fails and recovers the situation is the same. If a site crashes, losing its memory, then when it restarts it behaves like a new site, and copies over the state of some other site; operations that it initiated before the crash and never sent to another site are lost.
+ - We can do better than this!
+
+An Optimized Conflict-Free Replicated Set:
+ - defines OR-Set and Optimized OR-Set
+ - system model:
+  - formalization out of scope; check on this
+  - object replicated at replicas
+  - 'mixed state- and operation-based' updates
+  - a client invokes an *update* stored at a replica
+  - applied first to source, then to downstream replicas
+ - separates *prepare-update* and *effect-update* operations
+ - conceptually, log the results of *prepare-update* along with request ID etc. before invoking *effect-update*
+
+[designing-crdt]: http://hal.archives-ouvertes.fr/docs/00/17/80/36/PDF/RR-6320.pdf
 
 [100-continue]: http://www.w3.org/Protocols/rfc2616/rfc2616-sec8.html#sec8.2.3
 [riak-ec]: http://docs.basho.com/riak/latest/theory/concepts/Eventual-Consistency/
