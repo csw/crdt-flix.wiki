@@ -175,6 +175,20 @@ Given an error before the complete request body has been sent, the client could 
 This would add an additional client state:
 - **Located**: server ID, clock+LSN obtained, body not sent
 
+### Clients and security
+
+Passive clients would retain a verbatim copy of a CRDT obtained from a replica, and track added and removed elements with separate sets for op-based delivery.
+
+If a client's update fails due to the causal delivery requirement not being met, the client would in principle be able to merge its local copy into the server's state before retrying the update.
+
+However, if clients are untrusted, merging a user-supplied CRDT could corrupt system state. CRDT integrity could be verified using a message authentication code (MAC) or digital signature algorithm.
+
+Using a MAC would require a shared secret among the servers. This could be generated per-CRDT and stored alongside it, or in it. HMAC-SHA1 would give 20-byte (40-byte hex) MACs, with perhaps a 64-byte key. [SipHash][] is claimed to be much more efficient with short messages, using a 128-bit key and producing 64-bit MACs (16 bytes hex-encoded).
+
+RSA signatures with an *n*-bit key, with PKCS#1 encoding, will be *n* bits long; 256 bytes for a 2048-bit key. DSA signatures are 320 bits, or 40 bytes. This would avoid shared secrets but require key pair generation and public key exchange.
+
+[SipHash]: https://131002.net/siphash/siphash.pdf
+
 ### Other
 
 Consider:
