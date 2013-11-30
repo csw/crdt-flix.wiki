@@ -16,6 +16,6 @@ Again, the two failure cases mentioned above for the add operation should not ca
 
 
 ## Additional Points
-1. All the replicas should try to merge their state before replying to a client request. The list of available servers can be tracked using ZooKeeprs ephemeral znodes.
+1. Replicas should try to merge their state before replying to a client request. If replicas are partitioned, the merge operation can be delayed. We can implement something like Dynamo's CAP "knobs": n, r, and w. The list of available servers can be tracked using ZooKeeprs ephemeral znodes.
 
 2. The GC operation now simply becomes discarding the tombstone after all the servers have been merged
