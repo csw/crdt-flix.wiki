@@ -18,4 +18,4 @@ Again, the two failure cases mentioned above for the add operation should not ca
 ## Additional Points
 1. All the replicas should try to merge their state before replying to a client request. The list of available servers can be tracked using ZooKeeprs ephemeral znodes.
 
-2. Tombstone compaction can now be run on the servers without involving clients. This shall simply the GC operation.
+2. The GC operation now simply becomes discarding the tombstone after all the servers have been merged
