@@ -11,4 +11,5 @@ Welcome to the crdt-flix wiki!
 - [[Result WAL prototype]]
 
 ### Results
+- [[Evaluation]]
 - [[Data]]
