@@ -189,6 +189,10 @@ RSA signatures with an *n*-bit key, with PKCS#1 encoding, will be *n* bits long;
 
 [SipHash]: https://131002.net/siphash/siphash.pdf
 
+### Incrementing version vector for removes
+
+Would this be sensible? Would help enforce strict causal ordering.
+
 ### Other
 
 Consider:
