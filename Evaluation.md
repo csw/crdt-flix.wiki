@@ -1,5 +1,7 @@
 ## General criteria
 
+### Correctness
+
 ### Space efficiency
  - Request sizes
  - Response sizes
@@ -14,6 +16,9 @@
  - Extent of impact of partitions
 
 ### Anomalies
+
+### Restrictions
+ - cutoff time for stale clients?
 
 ## GC
 
