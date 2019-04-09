@@ -6,7 +6,7 @@ In a garbage-collected OR-Set, GC runs define *epochs*. Each epoch signifies a s
 
 To merge CRDTs from two different epochs, an *update* function must first be used to bring the older one into the newer epoch. See below for details.
 
-If merges of client changes all take place at servers, and servers all have access to epoch data, this effectively just becomes a compression mechanism. Given a client CRDT from any prior epoch, a server can bring it up to date without involving the client by applying successive epoch updates. The resulting updated CRDT can then be merged with the server CRDT, stored, and returned to the client.
+If merges of client changes all take place at servers, and servers all have access to epoch data, this effectively just becomes a compaction mechanism. Given a client CRDT from any prior epoch, a server can bring it up to date without involving the client by applying successive epoch updates. The resulting updated CRDT can then be merged with the server CRDT, stored, and returned to the client.
 
 Replicas must have access to all necessary tombstone data in order to perform an epoch update. If a server cannot access tombstone data, write operations against it involving those epochs will fail, as discussed below. Tombstone data must therefore be stored in a suitably durable way.
 
